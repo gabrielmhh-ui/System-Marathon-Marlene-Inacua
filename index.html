@@ -117,6 +117,17 @@
   .mb-keep-improve .metric-card{flex:1;min-width:160px;}
   .footer-note{text-align:center;padding:24px 0 8px;font-size:11px;color:var(--text-secondary);}
 
+  .week-jump{display:flex;gap:7px;margin-bottom:18px;flex-wrap:wrap;}
+  .week-jump-btn{font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:600;padding:6px 12px;border-radius:var(--radius-md);cursor:pointer;border:0.5px solid var(--border-secondary);background:var(--bg-primary);color:var(--text-secondary);}
+  .week-jump-btn.deload{color:var(--green);border-color:rgba(0,200,150,0.35);}
+  .week-jump-btn:not(.deload){color:var(--orange);}
+
+  .week-card{margin-bottom:20px;}
+  .week-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
+  .week-card-title{display:flex;align-items:baseline;gap:9px;}
+  .week-card-num{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;color:var(--text-primary);}
+  .week-card-phase{font-size:11.5px;color:var(--text-secondary);font-weight:500;}
+
   @media (max-width:480px){
     .header{padding:14px 16px 0;}
     .main{padding:16px 16px 40px;}
@@ -243,25 +254,9 @@
 
     <!-- RUNNING -->
     <div class="view" id="view-running">
-      <div class="week-selector">
-        <button class="week-btn" onclick="changeRunWeek(-1)" aria-label="Semana anterior"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
-        <span class="week-label" id="run-week-label">Semana 9</span>
-        <button class="week-btn" onclick="changeRunWeek(1)" aria-label="Semana siguiente"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
-      </div>
-
-      <div id="deload-banner" class="deload-banner" style="display:none;">
-        <i class="ti ti-info-circle" style="font-size:17px;flex-shrink:0;" aria-hidden="true"></i>
-        <span id="deload-text"></span>
-      </div>
-
-      <div id="strength-note-box" class="strength-note" style="display:none;">
-        <i class="ti ti-barbell" style="font-size:15px;margin-right:4px;" aria-hidden="true"></i>
-        <span id="strength-note-text"></span>
-      </div>
-
-      <div class="metrics-row" id="run-metrics-row"></div>
-
-      <div class="panel" id="run-days-panel"></div>
+      <p class="section-title">Progresión semana a semana — Mes 3</p>
+      <div class="week-jump" id="week-jump"></div>
+      <div id="run-weeks-container"></div>
     </div>
 
     <!-- PROGRESION -->
@@ -521,7 +516,6 @@ const RUN_WEEKS = [
 ];
 
 let currentDayKey = 'lun';
-let currentRunWeek = 0;
 let chartDrawn = false;
 
 function switchView(name, el) {
@@ -560,59 +554,66 @@ function renderStrengthDay() {
   document.getElementById('strength-content').innerHTML = html;
 }
 
-function changeRunWeek(dir) {
-  currentRunWeek = Math.max(0, Math.min(RUN_WEEKS.length - 1, currentRunWeek + dir));
-  renderRunWeek();
+function scrollToWeek(weekNum) {
+  const target = document.getElementById('week-card-' + weekNum);
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-function renderRunWeek() {
-  const wd = RUN_WEEKS[currentRunWeek];
-  document.getElementById('run-week-label').textContent = wd.label;
+function renderWeekJump() {
+  const jumpEl = document.getElementById('week-jump');
+  jumpEl.innerHTML = RUN_WEEKS.map(wd =>
+    `<span class="week-jump-btn${wd.deload ? ' deload' : ''}" onclick="scrollToWeek(${wd.week})">S${wd.week}${wd.deload ? ' · DL' : ''}</span>`
+  ).join('');
+}
 
-  const deloadEl = document.getElementById('deload-banner');
-  const deloadText = document.getElementById('deload-text');
-  if (wd.deload && wd.deloadMsg) {
-    deloadEl.style.display = 'flex';
-    deloadText.textContent = wd.deloadMsg;
-  } else {
-    deloadEl.style.display = 'none';
-  }
+function renderAllRunWeeks() {
+  const container = document.getElementById('run-weeks-container');
+  container.innerHTML = RUN_WEEKS.map(wd => {
+    const metricsHtml = wd.metrics.map(m => `<div class="metric-card">
+      <div class="metric-label"><span class="metric-dot" style="background:${m.color}"></span>${m.label}</div>
+      <div class="metric-value" style="color:${m.color};font-size:16px;">${m.value}</div>
+    </div>`).join('');
 
-  const snBox = document.getElementById('strength-note-box');
-  const snText = document.getElementById('strength-note-text');
-  if (wd.strengthNote) {
-    snBox.style.display = 'block';
-    snText.textContent = wd.strengthNote;
-  } else {
-    snBox.style.display = 'none';
-  }
+    const daysHtml = wd.days.map(day => `<div class="run-day-block">
+      <div class="run-day-header">
+        <span class="run-day-name">${day.name}</span>
+        <span class="run-total-badge">${day.total}</span>
+      </div>
+      <div class="run-segments">
+        ${day.segments.map(seg => `<div class="run-seg">
+          <div class="run-seg-bar" style="background:${seg.color}"></div>
+          <div>
+            <div style="font-size:13px;font-weight:500;color:var(--text-primary);">${seg.text}</div>
+            ${seg.note ? `<div class="run-seg-note">${seg.note}</div>` : ''}
+          </div>
+        </div>`).join('')}
+      </div>
+    </div>`).join('');
 
-  const metricsEl = document.getElementById('run-metrics-row');
-  metricsEl.innerHTML = wd.metrics.map(m => `<div class="metric-card">
-    <div class="metric-label"><span class="metric-dot" style="background:${m.color}"></span>${m.label}</div>
-    <div class="metric-value" style="color:${m.color};font-size:16px;">${m.value}</div>
-  </div>`).join('');
+    const deloadBanner = (wd.deload && wd.deloadMsg) ? `<div class="deload-banner">
+      <i class="ti ti-info-circle" style="font-size:17px;flex-shrink:0;" aria-hidden="true"></i>
+      <span>${wd.deloadMsg}</span>
+    </div>` : '';
 
-  const panelEl = document.getElementById('run-days-panel');
-  panelEl.innerHTML = `<div class="panel-header">
-    <span class="panel-title">${wd.phase}</span>
-    <span class="phase-pill" style="color:${wd.deload?'var(--green)':'var(--orange)'};background:${wd.deload?'rgba(0,200,150,0.1)':'rgba(255,95,31,0.1)'};border:0.5px solid ${wd.deload?'rgba(0,200,150,0.3)':'rgba(255,95,31,0.3)'};">${wd.deload?'Descarga':'Carga'}</span>
-  </div>` +
-  wd.days.map(day => `<div class="run-day-block">
-    <div class="run-day-header">
-      <span class="run-day-name">${day.name}</span>
-      <span class="run-total-badge">${day.total}</span>
-    </div>
-    <div class="run-segments">
-      ${day.segments.map(seg => `<div class="run-seg">
-        <div class="run-seg-bar" style="background:${seg.color}"></div>
-        <div>
-          <div style="font-size:13px;font-weight:500;color:var(--text-primary);">${seg.text}</div>
-          ${seg.note ? `<div class="run-seg-note">${seg.note}</div>` : ''}
+    const strengthNote = wd.strengthNote ? `<div class="strength-note">
+      <i class="ti ti-barbell" style="font-size:15px;margin-right:4px;" aria-hidden="true"></i>
+      <span>${wd.strengthNote}</span>
+    </div>` : '';
+
+    return `<div class="week-card" id="week-card-${wd.week}">
+      <div class="week-card-head">
+        <div class="week-card-title">
+          <span class="week-card-num">Semana ${wd.week}</span>
+          <span class="week-card-phase">${wd.phase}</span>
         </div>
-      </div>`).join('')}
-    </div>
-  </div>`).join('');
+        <span class="phase-pill" style="color:${wd.deload?'var(--green)':'var(--orange)'};background:${wd.deload?'rgba(0,200,150,0.1)':'rgba(255,95,31,0.1)'};border:0.5px solid ${wd.deload?'rgba(0,200,150,0.3)':'rgba(255,95,31,0.3)'};">${wd.deload?'Descarga':'Carga'}</span>
+      </div>
+      ${deloadBanner}
+      ${strengthNote}
+      <div class="metrics-row">${metricsHtml}</div>
+      <div class="panel">${daysHtml}</div>
+    </div>`;
+  }).join('');
 }
 
 function drawLongRunChart() {
@@ -638,7 +639,8 @@ function drawLongRunChart() {
 }
 
 renderStrengthDay();
-renderRunWeek();
+renderWeekJump();
+renderAllRunWeeks();
 </script>
 </body>
 </html>
